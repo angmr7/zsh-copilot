@@ -1,78 +1,61 @@
-**NOTICE**: I'm slowly migrating my repositories to my own Git server. Please visit this repository at [https://git.myzel394.app/Myzel394/zsh-copilot](https://git.myzel394.app/Myzel394/zsh-copilot) for the latest updates.
+# zsh-copilot (Claude Code Edition)
 
-# zsh-copilot
+Get AI-powered command suggestions directly in your shell using Claude Code CLI. Just press `Ctrl+Z` and get instant suggestions.
 
-Get suggestions **truly** in your shell. No `suggest` bullshit. Just press `CTRL + Z` and get your suggestion.
+> **Note**: This is a modified version for users who already have a Claude Code subscription. It uses the `claude` CLI instead of direct API calls, so no additional API keys are needed.
 
-https://github.com/Myzel394/zsh-copilot/assets/50424412/ed2bc8ac-ce49-4012-ab73-53cf6f3151a2
+## Credits
+
+This plugin is based on [zsh-copilot](https://github.com/Myzel394/zsh-copilot) by [Myzel394](https://github.com/Myzel394). Original project available at [git.myzel394.app/Myzel394/zsh-copilot](https://git.myzel394.app/Myzel394/zsh-copilot).
+
+## Requirements
+
+- [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and configured
+- [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
 
 ## Installation
-
-### Dependencies
-
-Please make sure you have the following dependencies installed:
-
-* [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
-* [jq](https://github.com/jqlang/jq)
-* [curl](https://github.com/curl/curl)
-
-### Oh My Zsh
-
-1. Clone `zsh-copilot` into `$ZSH_CUSTOM/plugins` (by default ~/.config/oh-my-zsh/custom/plugins)
-
-```sh
-git clone https://git.myzel394.app/Myzel394/zsh-copilot ${ZSH_CUSTOM:-~/.config/oh-my-zsh/custom}/plugins/zsh-copilot
-```
-
-2. Add `zsh-copilot` to the plugins array in your `.zshrc` file:
-
-```bash
-plugins=( 
-    # your other plugins...
-    zsh-autosuggestions
-)
-```
 
 ### Manual Installation
 
 ```sh
-git clone https://git.myzel394.app/Myzel394/zsh-copilot ~/.config/zsh-copilot
+git clone https://github.com/angmr7/zsh-copilot ~/.config/zsh-copilot
 echo "source ~/.config/zsh-copilot/zsh-copilot.plugin.zsh" >> ~/.zshrc
+```
+
+### Oh My Zsh
+
+```sh
+git clone https://github.com/angmr7/zsh-copilot ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-copilot
+```
+
+Then add `zsh-copilot` to your plugins array in `.zshrc`:
+
+```bash
+plugins=(
+    # your other plugins...
+    zsh-autosuggestions
+    zsh-copilot
+)
 ```
 
 ## Configuration
 
-You need to have an API key for either OpenAI or Anthropic to use this plugin. Expose this via the appropriate environment variable:
-
-For OpenAI (default):
-```sh
-export OPENAI_API_KEY=<your-openai-api-key>
-```
-
-For Anthropic:
-```sh
-export ANTHROPIC_API_KEY=<your-anthropic-api-key>
-```
-
-You can configure the AI provider using the `ZSH_COPILOT_AI_PROVIDER` variable:
-
-```sh
-export ZSH_COPILOT_AI_PROVIDER="openai"  # or "anthropic"
-```
-
-Other configuration options:
-
-- `ZSH_COPILOT_KEY`: Key to press to get suggestions (default: ^z)
-- `ZSH_COPILOT_SEND_CONTEXT`: If `true`, zsh-copilot will send context information to the AI model (default: true)
-- `ZSH_COPILOT_DEBUG`: Enable debug logging (default: false)
-
-To see all available configurations and their current values, run:
-
-```sh
-zsh-copilot
-```
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `ZSH_COPILOT_KEY` | Key binding to trigger suggestions | `^z` (Ctrl+Z) |
+| `ZSH_COPILOT_SEND_CONTEXT` | Send context info (pwd, user, shell) to Claude | `true` |
+| `ZSH_COPILOT_DEBUG` | Enable debug logging to `/tmp/zsh-copilot.log` | `false` |
 
 ## Usage
 
-Type in your command or your message and press `CTRL + Z` to get your suggestion!
+1. Start typing a command or describe what you want to do
+2. Press `Ctrl+Z`
+3. Get your suggestion!
 
+Examples:
+- Type `list files` → Press `Ctrl+Z` → Get `ls`
+- Type `cd /tm` → Press `Ctrl+Z` → Get completion `p` (for `/tmp`)
+
+## License
+
+See original project for license information.
