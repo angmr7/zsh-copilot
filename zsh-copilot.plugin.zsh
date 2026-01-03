@@ -11,16 +11,9 @@
 (( ! ${+ZSH_COPILOT_DEBUG} )) &&
     typeset -g ZSH_COPILOT_DEBUG=false
 
-# New option to select AI provider
-if [[ -z "$ZSH_COPILOT_AI_PROVIDER" ]]; then
-    if [[ -n "$OPENAI_API_KEY" ]]; then
-        typeset -g ZSH_COPILOT_AI_PROVIDER="openai"
-    elif [[ -n "$ANTHROPIC_API_KEY" ]]; then
-        typeset -g ZSH_COPILOT_AI_PROVIDER="anthropic"
-    else
-        echo "No AI provider selected. Please set either OPENAI_API_KEY or ANTHROPIC_API_KEY."
-        return 1
-    fi
+# Check if claude CLI is available (silently, to avoid p10k instant prompt warning)
+if ! command -v claude &> /dev/null; then
+    return 1
 fi
 
 # System prompt
@@ -57,81 +50,33 @@ if [[ "$ZSH_COPILOT_DEBUG" == 'true' ]]; then
 fi
 
 function _fetch_suggestions() {
-    local data
-    local response
     local message
+    local response_code
 
-    if [[ "$ZSH_COPILOT_AI_PROVIDER" == "openai" ]]; then
-        # OpenAI's API payload
-        data="{
-            \"model\": \"gpt-4o-mini\",
-            \"messages\": [
-                {
-                    \"role\": \"system\",
-                    \"content\": \"$full_prompt\"
-                },
-                {
-                    \"role\": \"user\",
-                    \"content\": \"$input\"
-                }
-            ]
-        }"
-        response=$(curl "https://${openai_api_url}/v1/chat/completions" \
-            --silent \
-            -H "Content-Type: application/json" \
-            -H "Authorization: Bearer $OPENAI_API_KEY" \
-            -d "$data")
-        response_code=$?
+    # Construct the full prompt with system instructions and user input
+    local combined_prompt="$full_prompt
 
-        if [[ "$ZSH_COPILOT_DEBUG" == 'true' ]]; then
-            echo "{\"date\":\"$(date)\",\"log\":\"Called OpenAI API\",\"input\":\"$input\",\"response\":\"$response\",\"response_code\":\"$response_code\"}" >> /tmp/zsh-copilot.log
-        fi
+User input: $input"
 
-        if [[ $response_code -ne 0 ]]; then
-            echo "Error fetching suggestions from the OpenAI API. Please check your API key and try again." > /tmp/.zsh_copilot_error
-            return 1
-        fi
+    if [[ "$ZSH_COPILOT_DEBUG" == 'true' ]]; then
+        echo "{\"date\":\"$(date)\",\"log\":\"Calling claude CLI\",\"input\":\"$input\",\"prompt\":\"$combined_prompt\"}" >> /tmp/zsh-copilot.log
+    fi
 
-        message=$(echo "$response" | tr -d '\n' | jq -r '.choices[0].message.content')
-    elif [[ "$ZSH_COPILOT_AI_PROVIDER" == "anthropic" ]]; then
-        # Anthropic's API payload
-        data="{
-            \"model\": \"claude-3-5-sonnet-latest\",
-            \"max_tokens\": 1000,
-            \"system\": \"$full_prompt\",
-            \"messages\": [
-                {
-                    \"role\": \"user\",
-                    \"content\": \"$input\"
-                }
-            ]
-        }"
-        response=$(curl "https://${anthropic_api_url}/v1/messages" \
-            --silent \
-            -H "Content-Type: application/json" \
-            -H "x-api-key: $ANTHROPIC_API_KEY" \
-            -H "anthropic-version: 2023-06-01" \
-            -d "$data")
-        response_code=$?
+    # Call claude CLI with the prompt
+    message=$(claude -p "$combined_prompt" 2>&1)
+    response_code=$?
 
-        if [[ "$ZSH_COPILOT_DEBUG" == 'true' ]]; then
-            echo "{\"date\":\"$(date)\",\"log\":\"Called Anthropic API\",\"input\":\"$input\",\"response\":\"$response\",\"response_code\":\"$response_code\"}" >> /tmp/zsh-copilot.log
-        fi
+    if [[ "$ZSH_COPILOT_DEBUG" == 'true' ]]; then
+        echo "{\"date\":\"$(date)\",\"log\":\"Called claude CLI\",\"input\":\"$input\",\"response\":\"$message\",\"response_code\":\"$response_code\"}" >> /tmp/zsh-copilot.log
+    fi
 
-        if [[ $response_code -ne 0 ]] || [[ $(echo "$response" | jq -r '.type') == 'error' ]]; then
-            if [[ "$ZSH_COPILOT_DEBUG" == 'true' ]]; then
-                echo "{\"date\":\"$(date)\",\"log\":\"Error fetching Anthropic\"}" >> /tmp/zsh-copilot.log
-            fi
-
-            echo "Error fetching suggestions from the Anthropic API. Please check your API key and try again." > /tmp/.zsh_copilot_error
-            return 1
-        fi
-
-        message=$(echo "$response" | tr -d '\n' | jq -r '.content[0].text')
-    else
-        echo "Invalid AI provider selected. Please choose 'openai' or 'anthropic'."
+    if [[ $response_code -ne 0 ]]; then
+        echo "Error calling claude CLI. Please check that it's properly installed and configured." > /tmp/.zsh_copilot_error
         return 1
     fi
+
+    # Remove any newlines from the response
+    message=$(echo "$message" | tr -d '\n')
 
     echo "$message" > /tmp/zsh_copilot_suggestion || return 1
 }
@@ -143,11 +88,11 @@ function _show_loading_animation() {
     local animation_chars=("⠋" "⠙" "⠹" "⠸" "⠼" "⠴" "⠦" "⠧" "⠇" "⠏")
     local i=1
 
-    cleanup() {
+    _zsh_copilot_cleanup() {
       kill $pid
       echo -ne "\e[?25h"
     }
-    trap cleanup SIGINT
+    trap _zsh_copilot_cleanup SIGINT
     
     while kill -0 $pid 2>/dev/null; do
         # Display current animation frame
@@ -169,9 +114,6 @@ function _show_loading_animation() {
 
 function _suggest_ai() {
     #### Prepare environment
-    local openai_api_url=${OPENAI_API_URL:-"api.openai.com"}
-    local anthropic_api_url=${ANTHROPIC_API_URL:-"api.anthropic.com"}
-
     local context_info=""
     if [[ "$ZSH_COPILOT_SEND_CONTEXT" == 'true' ]]; then
         local system
@@ -243,8 +185,9 @@ function zsh-copilot() {
     echo "Configurations:"
     echo "    - ZSH_COPILOT_KEY: Key to press to get suggestions (default: ^z, value: $ZSH_COPILOT_KEY)."
     echo "    - ZSH_COPILOT_SEND_CONTEXT: If \`true\`, zsh-copilot will send context information (whoami, shell, pwd, etc.) to the AI model (default: true, value: $ZSH_COPILOT_SEND_CONTEXT)."
-    echo "    - ZSH_COPILOT_AI_PROVIDER: AI provider to use ('openai' or 'anthropic', value: $ZSH_COPILOT_AI_PROVIDER)."
     echo "    - ZSH_COPILOT_SYSTEM_PROMPT: System prompt to use for the AI model (uses a built-in prompt by default)."
+    echo ""
+    echo "This plugin uses the 'claude' CLI command. Make sure it's installed and configured."
 }
 
 zle -N _suggest_ai
