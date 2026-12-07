@@ -63,7 +63,7 @@ User input: $input"
     fi
 
     # Call claude CLI with the prompt
-    message=$(claude -p "$combined_prompt" 2>&1)
+    message=$(claude -p "$combined_prompt" 2>/tmp/.zsh_copilot_stderr)
     response_code=$?
 
     if [[ "$ZSH_COPILOT_DEBUG" == 'true' ]]; then
